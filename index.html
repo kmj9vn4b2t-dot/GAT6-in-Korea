@@ -389,7 +389,7 @@ function patch(a,b,d){const k=pkey(a,b);if(KP.has(k))return;const ox=X0+a*TS,oz=
  {const F=fineG(h,N,N,new Float32Array(6561),1);if(hypot(ox+500-DKO.x,oz+500-DKO.z)<1400)for(let j=0;j<81;j++)for(let i=0;i<81;i++){const x=ox+i*12.5,z=oz+j*12.5;if(dkIn(x,z))F[j*81+i]=dkH(x,z,F[j*81+i])}KP.set(k,F)}kpk=-1;if(KP.size>140){const o=KP.keys().next().value;KP.delete(o)}}
 
 /* ---------- 렌더러·하늘 ---------- */
-const cv=$('c'),ren=new T.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
+const cv=$('c'),ren=new T.WebGLRenderer({canvas:cv,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
 // 패드도 폰처럼 다룬다: 화면은 커도 그래픽 메모리는 작다
 const phone=min(screen.width,screen.height)<760||/iPad|Android|Tablet/i.test(navigator.userAgent)||/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1;
 // 지난번에 켜다가 꺼졌으면 가장 가벼운 설정으로 시작
@@ -397,9 +397,13 @@ const LSg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSs=(k,v
 cv.addEventListener('webglcontextlost',()=>{rl_=1;LSs('ns_st','그래픽 끊김 '+(LSg('ns_st')||''));LSs('ns_bt',1);let n=0;try{n=+sessionStorage.getItem('ns_rl')||0;sessionStorage.setItem('ns_rl',n+1)}catch(e){n=9}const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:#0b1018;color:#fff;font:600 17px/1.6 system-ui;text-align:center;padding:24px';d.textContent=n<2?'그래픽이 멈춰서 가벼운 설정으로 다시 여는 중':'그래픽 메모리가 모자람. 다른 탭과 앱을 닫고 새로고침';document.body.append(d);if(n<2)setTimeout(()=>{LSs('ns_bt',1);location.reload();},900)});let pr=min(devicePixelRatio||1,phone?1.1:1.5);const prC=min(devicePixelRatio||1,phone?1.25:1.5); // pr 속으로 그리는 해상도, prC 화면 해상도(고정)
 T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 c){c*=toneMappingExposure;float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.12),0.);c=mix(c,c*c*(3.-2.*min(c,1.))*1.05,.22*step(c,vec3(1.)));vec3 h=max(c-.62,0.);return min(c,.62)+.38*(1.-exp(-h/.38));}`);ren.toneMapping=T.CustomToneMapping;ren.toneMappingExposure=1;
 // 깨진 값(NaN·무한대) 거르기: 비트로 검사하므로 그래픽 칩이 최적화로 빼먹지 못한다
+const VER='12.28-6',SIMP=(()=>{try{return localStorage.getItem('ns_simp')==='1'}catch(e){return false}})();
+// 덮은 창이 열리고 닫힐 때 게임 화면 층을 다시 합성하게 한다 (아이패드에서 까맣게 남는 것 방지)
+{cv.style.transform='translateZ(0)';let nz=0;const nudge=()=>{nz=6;const f=()=>{cv.style.opacity=nz%2?'.999':'1';if(--nz>0)requestAnimationFrame(f);else cv.style.opacity='1'};requestAnimationFrame(f)};new MutationObserver(l=>{if(l.some(m=>m.target.nodeType==1&&(m.target.matches('.sheet,#start,#wait,#nav,#hud,section'))))nudge()}).observe(document.body,{attributes:true,attributeFilter:['hidden'],subtree:true});
+ const s=$('start');if(s){const d=document.createElement('p');d.style.cssText='font-size:13px;margin:10px 0 0;opacity:.85';d.innerHTML='<label style="display:inline-flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="simp" style="width:20px;height:20px">간단 그래픽 (화면이 까매질 때 켜기)</label> · 버전 '+VER;s.append(d);const c=d.querySelector('input');c.checked=SIMP;c.onchange=()=>{LSs('ns_simp',c.checked?1:0);location.reload()}}}
 const SANF='vec3 san(vec3 c){uvec3 b=floatBitsToUint(c)&uvec3(0x7f800000u);return vec3(b.r==0x7f800000u?0.:c.r,b.g==0x7f800000u?0.:c.g,b.b==0x7f800000u?0.:c.b);}\n';
 T.ShaderChunk.opaque_fragment+='\n{uvec4 b_=floatBitsToUint(gl_FragColor)&uvec4(0x7f800000u);if(b_.r==0x7f800000u||b_.g==0x7f800000u||b_.b==0x7f800000u||b_.a==0x7f800000u)gl_FragColor=vec4(0.,0.,0.,1.);gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,60.);}\n';
-let FXL=min(3,+LSg('ns_fx3')||0); // 밤 효과 단계: 0 모두, 1 안개·빛기둥·반사 끔, 2 네온 소품도 끔, 3 후처리 끔, 4 낮으로
+let FXL=SIMP?2:min(3,+LSg('ns_fx3')||0); // 밤 효과 단계: 0 모두, 1 안개·빛기둥·반사 끔, 2 네온 소품도 끔, 3 후처리 끔, 4 낮으로
 const scene=new T.Scene,cam=new T.PerspectiveCamera(62,1,1,16000);scene.fog=new T.Fog(0xffffff,300,3200);
 let rzW=0,rzH=0,rzQ=0;const resize=()=>{rzQ=0;if(innerWidth!=rzW||innerHeight!=rzH){rzW=innerWidth;rzH=innerHeight;ren.setPixelRatio(prC);ren.setSize(rzW,rzH,false)}cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?72:60;cam.updateProjectionMatrix()};
 addEventListener('resize',()=>{rzQ=1});resize(); // 크기 변경은 다음 장을 그리기 직전에만 (그린 뒤에 바꾸면 화면이 까매진다)
@@ -2094,7 +2098,7 @@ function jetStep(dt){JET.m.visible=jetOn();if(!P.j&&P.k=='foot')JET.f=min(1,JET.
  if(P.k=='foot'&&P.j&&man.visible){const J=P.j;if(J.jet){legs.forEach((l,k)=>{l.rotation.x=.1+sin(tNow*2.2+k*2)*.1;l.lo.rotation.x=.45+sin(tNow*1.7+k)*.12});if(!armed())arms.forEach((a,i)=>(a.rotation.set(-.55,0,(i?1:-1)*.12),a.lo.rotation.x=-.8));man.rotation.set(clamp(P.v*.018,0,.5),P.a,0,'YXZ')}else{legs[0].rotation.x=-.95;legs[1].rotation.x=.25;legs[0].lo.rotation.x=1.15;legs[1].lo.rotation.x=.75;if(!armed())arms.forEach((a,i)=>(a.rotation.set(i?-1:.5,0,(i?1:-1)*.35),a.lo.rotation.x=-1))}if(P.j.o)man.position.y=P.y+P.j.o}}
 {const b=$('jmp');b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);jB=1;b.classList.add('on');jump()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{jB=0;b.classList.remove('on')}}
 /* ---------- 화면 후처리: 빛 번짐·음영·색 보정 ---------- */
-const PP=(()=>{let ok=ren.capabilities.isWebGL2&&(ren.extensions.has('EXT_color_buffer_float')||ren.extensions.has('EXT_color_buffer_half_float')),q=2,mg=true,A=null,B=null,C=null,D=null,W=0,H=0,mF=0,mOn=0,mK=1,mW=0;try{mK=localStorage.getItem('ns_mr')==='0'?0:1}catch(e){}try{const s=localStorage.getItem('ns_fx');if(s!=null)q=+s}catch(e){}
+const PP=(()=>{let ok=!SIMP&&ren.capabilities.isWebGL2&&(ren.extensions.has('EXT_color_buffer_float')||ren.extensions.has('EXT_color_buffer_half_float')),q=2,mg=true,A=null,B=null,C=null,D=null,W=0,H=0,mF=0,mOn=0,mK=1,mW=0;try{mK=localStorage.getItem('ns_mr')==='0'?0:1}catch(e){}try{const s=localStorage.getItem('ns_fx');if(s!=null)q=+s}catch(e){}
  const tri=new T.BufferGeometry;tri.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));const sc=new T.Scene,oc=new T.OrthographicCamera(-1,1,1,-1,0,1),me=new T.Mesh(tri);me.frustumCulled=false;sc.add(me);
  const VS='varying vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',M=(u,f)=>new T.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:f,depthTest:false,depthWrite:false,toneMapped:false}),V=x=>({value:x});
  const cm={tD:V(null),nf:V(new T.Vector2),ts:V(new T.Vector2)};
